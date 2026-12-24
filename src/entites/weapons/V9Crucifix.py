@@ -7,7 +7,7 @@ from src.entites.projectiles.crucifix_sentry import CrucifixSentry
 
 class V9Crucifix(BaseWeapon):
 	def __init__(self, player):
-		super().__init__(player, cooldown=2.0, projectile_number=1)
+		super().__init__(player, cooldown=14.0, projectile_number=1)
 		self.name = "V-9 Crucifix"
 		self.damage = 45
 		self.sentry_duration = 12.0
