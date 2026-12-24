@@ -87,7 +87,7 @@ class Game:
 
 		# draw all active sprites
 		self.all_sprites.draw(self.screen)
-		self.hud.draw(self.screen)
+		self.hud.draw(self.screen, self.spawner.elapsed_time)
 		self.hud.draw_charge_bar(self.screen)
 
 		# flip display buffers

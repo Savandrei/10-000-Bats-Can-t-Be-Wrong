@@ -21,7 +21,12 @@ class HUD:
 		fill_rect.width = round(rect.width * remaining_health)
 		pygame.draw.rect(surface, (255, 0, 0), fill_rect)
 
-	def draw(self, surface):
+	def draw(self, surface, elapsed_time):
+		# draw the elapsed time in the top-center of the screen
+		minutes, seconds = divmod(int(elapsed_time), 60)
+		timer_text = self.font.render(f"Time: {minutes:02d}:{seconds:02d}",	True, (255, 255, 255), )
+		surface.blit(timer_text, (surface.get_width() // 2 - timer_text.get_width() // 2, 16))
+
 		# player hp is in top-left corner
 		hp_text = self.font.render(f"HP: {self.player.health} / {PLAYER_MAX_HP}", True, (255, 255, 255), )
 		surface.blit(hp_text, (16, 16))
