@@ -1,12 +1,13 @@
 import math
 import pygame
 from .base_weapon import BaseWeapon
+from src.settings import SCREEN_HEIGHT
 from src.entites.projectiles.crucifix_sentry import CrucifixSentry
 
 
 class V9Crucifix(BaseWeapon):
 	def __init__(self, player):
-		super().__init__(player, cooldown=14.0, projectile_number=1)
+		super().__init__(player, cooldown=2.0, projectile_number=1)
 		self.name = "V-9 Crucifix"
 		self.damage = 45
 		self.sentry_duration = 12.0
@@ -16,7 +17,9 @@ class V9Crucifix(BaseWeapon):
 		self.pierce = 3
 
 	def attack(self, all_sprites, projectile_group, sorted_enemies):
-		origin = pygame.math.Vector2(self.player.pos)
+		origin = pygame.math.Vector2(self.player.pos) + (0, 70)
+		if origin.y > SCREEN_HEIGHT:
+			origin -= (0, 140)
 		count = max(1, int(getattr(self, "projectile_number", 1)))
 
 		for i in range(count):
