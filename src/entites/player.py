@@ -4,6 +4,9 @@ from src.entites.weapons import BaseWeapon, MercurialMagnum, SoulSerpent, Zephyx
 
 
 # pretty much just java code from this point on
+# this comment was made before actually writing more than 30 lines of code
+# and before knowing that java is actually
+# is a uselessly complex monster
 class Player(pygame.sprite.Sprite):
 
 	# initialization
@@ -32,25 +35,40 @@ class Player(pygame.sprite.Sprite):
 		self.last_dash_time = 0
 		self.dash_dx = 0
 		self.dash_dy = 0
-		self.dash_duration = 60
+		self.dash_duration = 120
 		self.dash_cooldown = 1000
 
-		frames = self.load_sprite_sheet("assets/images/player_sprite_sheet.png", PLAYER_WIDTH, PLAYER_HEIGHT, 4, 2)
+		cols, rows = 8, 8
+		frames = self.load_sprite_sheet("assets/images/8way_spritesheet3.png", PLAYER_WIDTH, PLAYER_HEIGHT, cols, rows)
 
-		self.sprites = {
-			'up': frames[0],
-			'up_right': frames[1],
-			'right': frames[2],
-			'down_right': frames[3],
-			'down': frames[4],
-			'down_left': frames[5],
-			'left': frames[6],
-			'up_left': frames[7],
+		directions = ['down', 'down_left', 'left', 'up_left', 'up', 'up_right', 'right', 'down_right']
+		self.animations = {
+			direction: frames[i * cols : (i + 1) * cols]
+			for i, direction in enumerate(directions)
 		}
 
+		dash_cols, dash_rows = 8, 1
+		# Scaled taller than PLAYER_HEIGHT so the character body matches walk size with the flames included
+		dash_frame_height = round(PLAYER_HEIGHT * 1.8)
+		dash_frames = self.load_sprite_sheet(
+			"assets/images/dash_spritesheet.png",
+			PLAYER_WIDTH,
+			dash_frame_height,
+			dash_cols,
+			dash_rows
+		)
+
+		dash_directions = ['down', 'down_right', 'right', 'up_right', 'up', 'up_left', 'left', 'down_left']
+		self.dash_animations = {
+			direction: dash_frames[i]
+			for i, direction in enumerate(dash_directions)
+		}
 
 		self.facing = 'down'
-		self.image = self.sprites[self.facing]
+		self.idle_frame = 1
+		self.frame_index = self.idle_frame
+		self.animation_speed = 5  # frames per second
+		self.image = self.animations[self.facing][int(self.frame_index)]
 
 		#########################################
 
@@ -73,7 +91,6 @@ class Player(pygame.sprite.Sprite):
 		self.add_weapon(V9Crucifix(self))
 
 
-
 ##############################################################
 	def add_weapon(self, weapon: BaseWeapon):
 		if isinstance(weapon, ZephyxEdge):
@@ -92,7 +109,10 @@ class Player(pygame.sprite.Sprite):
 
 	def clear_override_sprite(self):
 		self.override_sprite = None
-		self.image = self.sprites[self.facing]
+		if self.is_dashing:
+			self.image = self.dash_animations[self.facing]
+		else:
+			self.image = self.animations[self.facing][int(self.frame_index)]
 		self.rect = self.image.get_rect(center=self.rect.center)
 
 	def is_movement_locked(self):
@@ -106,14 +126,17 @@ class Player(pygame.sprite.Sprite):
 		cell_width = sheet.get_width() // columns
 		cell_height = sheet.get_height() // rows
 
+		# for some reason the character became a giant vertically
+		scale = frame_height / cell_height
+		scaled_size = (max(1, round(cell_width * scale)), frame_height)
+
 		frames = []
 
 		for row in range(rows):
 			for col in range(columns):
-
 				frame = pygame.Surface((cell_width, cell_height), pygame.SRCALPHA)
 				frame.blit(sheet, (0, 0), (col * cell_width, row * cell_height, cell_width, cell_height))
-				frame = pygame.transform.scale(frame, (frame_width, frame_height))
+				frame = pygame.transform.scale(frame, scaled_size)
 
 				frames.append(frame)
 
@@ -147,7 +170,32 @@ class Player(pygame.sprite.Sprite):
 		if facing != self.facing:
 			self.facing = facing
 			if self.override_sprite is None:
-				self.image = self.sprites[self.facing]
+				if self.is_dashing:
+					self.image = self.dash_animations[self.facing]
+				else:
+					self.image = self.animations[self.facing][int(self.frame_index)]
+				self.rect = self.image.get_rect(center=self.rect.center)
+
+	def update_animation(self, dt, is_moving):
+		if self.is_dashing:
+			if self.override_sprite is None:
+				new_image = self.dash_animations[self.facing]
+				if new_image is not self.image:
+					self.image = new_image
+					self.rect = self.image.get_rect(center=self.rect.center)
+			return
+
+		frames = self.animations[self.facing]
+
+		if is_moving:
+			self.frame_index = (self.frame_index + self.animation_speed * dt) % len(frames)
+		else:
+			self.frame_index = self.idle_frame
+
+		if self.override_sprite is None:
+			new_image = frames[int(self.frame_index)]
+			if new_image is not self.image:
+				self.image = new_image
 				self.rect = self.image.get_rect(center=self.rect.center)
 
 ############################################################
@@ -216,14 +264,11 @@ class Player(pygame.sprite.Sprite):
 			for weapon in self.weapons:
 				weapon.update(dt, all_sprites, projectile_group, sorted_enemies)
 
-		self.update_facing(direction)
-
 		if self.is_movement_locked():
 			self.is_dashing = False
 			self.speed = PLAYER_SPEED
 			direction = pygame.math.Vector2(0, 0)
 		else:
-			self.update_facing(direction)
 			if self.is_dashing:
 				# if dash ends
 				if current_time - self.last_dash_time >= self.dash_duration:
@@ -235,6 +280,8 @@ class Player(pygame.sprite.Sprite):
 					direction.y = self.dash_dy
 					self.speed = DASH_SPEED
 
+		self.update_facing(direction)
+		self.update_animation(dt, direction.length_squared() > 0)
 
 		# first time writing this line managed
 		# to achieve the speed of light (forgot dt)
@@ -286,4 +333,3 @@ class Player(pygame.sprite.Sprite):
 		else:
 			charge_ratio = self.soul_serpent.get_charge_ratio(current_time)
 			return {"type": "serpent", "ratio": charge_ratio}
-
